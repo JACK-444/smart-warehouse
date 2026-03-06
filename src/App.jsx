@@ -1,13 +1,14 @@
 import React, { useState } from 'react';
 import { 
   LayoutDashboard, Box, PlusCircle, Scan, 
-  BarChart3, Settings, Bell, User, Search, 
+  BarChart3, Settings, User, Search, 
   Package, AlertTriangle, CheckCircle 
 } from 'lucide-react';
 
 // Import your custom components
 import Inventory from './components/Inventory';
 import AddProduct from './components/AddProduct';
+import Scanner from './components/Scanner';
 
 // Sidebar Item Component
 const SidebarItem = ({ icon: Icon, label, active, onClick }) => (
@@ -26,6 +27,7 @@ const SidebarItem = ({ icon: Icon, label, active, onClick }) => (
 
 export default function App() {
   const [activePage, setActivePage] = useState('dashboard');
+  const [notification, setNotification] = useState(null);
 
   // State: This is your local database
   const [inventoryList, setInventoryList] = useState([
@@ -33,6 +35,24 @@ export default function App() {
     { id: 'SKU-102', name: 'Hydraulic Press', category: 'Machinery', qty: 3, rack: 'B-12-01', status: 'Low Stock' },
     { id: 'SKU-103', name: 'Steel Cables', category: 'Hardware', qty: 120, rack: 'C-04-09', status: 'In Stock' },
   ]);
+
+  // Helper to trigger the notification animation
+  const showToast = (message) => {
+    setNotification(message);
+    setTimeout(() => setNotification(null), 3000);
+  };
+
+  // Handler: Logic for when a QR code is successfully scanned
+  const handleScanSuccess = (decodedText) => {
+    const foundItem = inventoryList.find(item => item.id === decodedText);
+
+    if (foundItem) {
+      showToast(`✅ Scanned: ${foundItem.name}`);
+      setActivePage('inventory'); 
+    } else {
+      showToast(`❌ SKU "${decodedText}" not found`);
+    }
+  };
 
   // Function: Add new product
   const handleAddProduct = (newProduct) => {
@@ -46,12 +66,14 @@ export default function App() {
     };
     
     setInventoryList([...inventoryList, formattedProduct]);
+    showToast(`📦 Added ${newProduct.name} to Inventory`);
     setActivePage('inventory'); 
   };
 
   // Function: Delete product
   const handleDeleteProduct = (id) => {
     setInventoryList(inventoryList.filter(item => item.id !== id));
+    showToast(`🗑️ Item removed`);
   };
 
   const renderPage = () => {
@@ -62,13 +84,25 @@ export default function App() {
         return <Inventory data={inventoryList} onDelete={handleDeleteProduct} />; 
       case 'add-product':
         return <AddProduct onAdd={handleAddProduct} />;
+      case 'scan-item':
+        return <Scanner onScanSuccess={handleScanSuccess} />;
       default:
         return <DashboardHome inventoryCount={inventoryList.length} />;
     }
   };
 
   return (
-    <div className="flex h-screen bg-[#F8FAFC] text-slate-900">
+    <div className="flex h-screen bg-[#F8FAFC] text-slate-900 relative">
+      {/* --- NOTIFICATION TOAST --- */}
+      {notification && (
+        <div className="fixed top-6 right-6 z-50 animate-in slide-in-from-right-full duration-300">
+          <div className="bg-slate-900 text-white px-6 py-4 rounded-2xl shadow-2xl flex items-center gap-3 border border-slate-700">
+            <CheckCircle className="text-emerald-400" size={20} />
+            <span className="font-bold text-sm">{notification}</span>
+          </div>
+        </div>
+      )}
+
       <aside className="w-72 bg-slate-900 text-white p-6 flex flex-col hidden lg:flex shadow-2xl">
         <div className="flex items-center gap-3 mb-10 px-2">
           <div className="w-10 h-10 bg-blue-600 rounded-xl flex items-center justify-center font-bold text-xl">W</div>
@@ -79,7 +113,7 @@ export default function App() {
           <SidebarItem icon={LayoutDashboard} label="Dashboard" active={activePage === 'dashboard'} onClick={() => setActivePage('dashboard')} />
           <SidebarItem icon={Box} label="Inventory" active={activePage === 'inventory'} onClick={() => setActivePage('inventory')} />
           <SidebarItem icon={PlusCircle} label="Add Product" active={activePage === 'add-product'} onClick={() => setActivePage('add-product')} />
-          <SidebarItem icon={Scan} label="Scan Item" />
+          <SidebarItem icon={Scan} label="Scan Item" active={activePage === 'scan-item'} onClick={() => setActivePage('scan-item')} />
           <SidebarItem icon={BarChart3} label="Reports" />
           <SidebarItem icon={Settings} label="Settings" />
         </nav>
